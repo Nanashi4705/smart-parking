@@ -1,0 +1,403 @@
+<main class="phone-page barrier-page">
+
+  <!-- =====================================
+       HEADER
+  ====================================== -->
+
+  <header class="barrier-header">
+
+    <a routerLink="/operator" class="back-link">
+      ← Quay lại
+    </a>
+
+    <h1>Điều khiển barrier</h1>
+
+    <p>
+      Quản lý cổng vào và cổng ra bãi đỗ xe
+    </p>
+
+  </header>
+
+
+  <!-- =====================================
+       OLED MÔ PHỎNG
+  ====================================== -->
+
+  <app-parking-availability-preview>
+  </app-parking-availability-preview>
+
+
+  <!-- =====================================
+       LED NHẬN DIỆN KHÁCH HÀNG
+  ====================================== -->
+
+  <section class="recognition-section">
+
+    <div class="section-heading">
+
+      <h2>LED nhận diện khách hàng</h2>
+
+      <span>GATE IN</span>
+
+    </div>
+
+    @if (barrier.lastEntryRecognition(); as recognition) {
+
+      <article
+        class="recognition-card"
+        [class.is-reservation]="recognition.sessionType === 'RESERVATION'"
+        [class.is-walk-in]="recognition.sessionType === 'WALK_IN'"
+        aria-live="polite"
+      >
+
+        <div class="led-indicator"></div>
+
+        <div class="recognition-content">
+
+          <span class="led-label">
+            SMART PARKING / ENTRY SYSTEM
+          </span>
+
+          @if (recognition.sessionType === 'RESERVATION') {
+
+            <strong class="recognition-type">
+              KHÁCH ĐẶT TRƯỚC
+            </strong>
+
+            <span class="recognition-description">
+              RESERVATION CUSTOMER
+            </span>
+
+          } @else {
+
+            <strong class="recognition-type">
+              KHÁCH VÃNG LAI
+            </strong>
+
+            <span class="recognition-description">
+              WALK-IN CUSTOMER
+            </span>
+
+          }
+
+          <div class="recognition-info">
+
+            <span>
+              User: {{ recognition.userCode }}
+            </span>
+
+            <span>
+              Biển số: {{ recognition.licensePlate }}
+            </span>
+
+            <span>
+              Khách hàng:
+              {{ recognition.customerName || 'Chưa có thông tin' }}
+            </span>
+
+            <span>
+              Mã phiên: {{ recognition.sessionCode }}
+            </span>
+
+          </div>
+
+        </div>
+
+        <span class="led-live">
+          ● ACTIVE
+        </span>
+
+      </article>
+
+    } @else {
+
+      <div class="recognition-empty">
+
+        <span aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </span>
+
+        <strong>Đang chờ nhận diện QR</strong>
+
+        <p>
+          Thông tin khách hàng sẽ xuất hiện
+          sau khi Check-in thành công.
+        </p>
+
+      </div>
+
+    }
+
+  </section>
+
+
+  <!-- =====================================
+       DANH SÁCH BARRIER
+  ====================================== -->
+
+  <section class="gate-section">
+
+    <div class="section-heading">
+
+      <h2>Trạng thái barrier</h2>
+
+      <span>2 cổng</span>
+
+    </div>
+
+
+    @for (gate of gates; track gate.id) {
+
+      <article class="gate-card">
+
+        <!-- TÊN CỔNG -->
+
+        <div class="gate-top">
+
+          <div class="gate-title">
+
+            <div class="gate-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="10" width="4" height="10" rx="1" />
+                <line x1="7" y1="12" x2="21" y2="7" />
+                <line x1="2" y1="20" x2="22" y2="20" />
+              </svg>
+            </div>
+
+            <div>
+
+              <h3>{{ gate.name }}</h3>
+
+              <p>{{ gate.subtitle }}</p>
+
+            </div>
+
+          </div>
+
+
+          <!-- BADGE TRẠNG THÁI -->
+
+          <span
+            class="gate-status"
+            [class.open]="barrier.states()[gate.id] === 'open'"
+          >
+
+            <span class="status-dot"></span>
+
+            @if (barrier.states()[gate.id] === 'open') {
+              Đang mở
+            } @else {
+              Đang đóng
+            }
+
+          </span>
+
+        </div>
+
+
+        <!-- HÌNH MINH HỌA BARRIER -->
+
+        <div
+          class="barrier-visual"
+          [class.is-open]="barrier.states()[gate.id] === 'open'"
+          aria-hidden="true"
+        >
+
+          <div class="road"></div>
+
+          <div class="barrier-post"></div>
+
+          <div class="barrier-arm"></div>
+
+          <div class="road-marking"></div>
+
+        </div>
+
+
+        <!-- MÔ TẢ TRẠNG THÁI -->
+
+        <div class="state-description">
+
+          @if (barrier.states()[gate.id] === 'open') {
+
+            <span class="state-icon open-icon" aria-hidden="true">
+              ✓
+            </span>
+
+            <span>
+              Barrier đang ở trạng thái mở
+            </span>
+
+          } @else {
+
+            <span class="state-icon closed-icon" aria-hidden="true">
+              ●
+            </span>
+
+            <span>
+              Barrier đang ở trạng thái đóng
+            </span>
+
+          }
+
+        </div>
+
+
+        <!-- =====================================
+             ĐIỀU KHIỂN THỦ CÔNG
+        ====================================== -->
+
+        <div class="gate-actions">
+
+          <button
+            type="button"
+            class="open-btn"
+            [disabled]="barrier.states()[gate.id] === 'open'"
+            (click)="changeState(gate.id, 'open')"
+          >
+
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="7" y1="17" x2="17" y2="7" />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+
+            <span>Mở barrier</span>
+
+          </button>
+
+
+          <button
+            type="button"
+            class="close-btn"
+            [disabled]="barrier.states()[gate.id] === 'closed'"
+            (click)="changeState(gate.id, 'closed')"
+          >
+
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+            </svg>
+
+            <span>Đóng barrier</span>
+
+          </button>
+
+        </div>
+
+      </article>
+
+    }
+
+  </section>
+
+
+  <!-- =====================================
+       THÔNG BÁO
+  ====================================== -->
+
+  @if (message()) {
+
+    <div class="action-message" role="status">
+      {{ message() }}
+    </div>
+
+  }
+
+
+  <!-- =====================================
+       LỊCH SỬ ĐIỀU KHIỂN
+  ====================================== -->
+
+  <section class="history-section">
+
+    <div class="section-heading">
+
+      <h2>Lịch sử điều khiển</h2>
+
+      <span>
+        {{ barrier.history().length }} thao tác
+      </span>
+
+    </div>
+
+
+    @if (barrier.history().length === 0) {
+
+      <div class="empty-history">
+
+        <div class="empty-history-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        </div>
+
+        <strong>Chưa có thao tác</strong>
+
+        <p>
+          Lịch sử đóng mở barrier sẽ xuất hiện tại đây.
+        </p>
+
+      </div>
+
+    } @else {
+
+      <div class="history-list">
+
+        @for (item of barrier.history(); track item.id) {
+
+          <div class="history-item">
+
+            <div
+              class="history-icon"
+              [class.history-open]="item.state === 'open'"
+              aria-hidden="true"
+            >
+
+              @if (item.state === 'open') {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="17" x2="17" y2="7" />
+                  <polyline points="7 7 17 7 17 17" />
+                </svg>
+              } @else {
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                </svg>
+              }
+
+            </div>
+
+
+            <div class="history-info">
+
+              <strong>
+                {{ item.gate === 'entry' ? 'Cổng vào' : 'Cổng ra' }}
+              </strong>
+
+              <span>
+                {{ item.state === 'open' ? 'Mở barrier' : 'Đóng barrier' }}
+              </span>
+
+            </div>
+
+
+            <time>
+              {{ formatTime(item.createdAt) }}
+            </time>
+
+          </div>
+
+        }
+
+      </div>
+
+    }
+
+  </section>
+
+</main>

@@ -1,0 +1,47 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Local tools
+apache-maven-*/
+*.zip
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+
+# Node / Angular / Capacitor
+node_modules/
+dist/
+.angular/
+out-tsc/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+npm-debug.log*
+yarn-error.log*
+/tmp
+/coverage
+/connect.lock
+testem.log
+libpeerconnection.log
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# IDE & OS
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+*.log

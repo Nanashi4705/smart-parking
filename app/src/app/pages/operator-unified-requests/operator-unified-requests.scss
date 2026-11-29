@@ -1,0 +1,466 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.review-page {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 20px 18px 40px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.review-header {
+  margin-bottom: 22px;
+}
+
+.back-link {
+  display: inline-flex;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.review-header h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.review-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* THỐNG KÊ */
+.review-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 14px;
+}
+
+.stat-card {
+  padding: 16px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+
+  span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  strong {
+    display: block;
+    font-size: 26px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.pending strong {
+    color: var(--status-maint);
+  }
+
+  &.approved strong {
+    color: var(--status-free);
+  }
+
+  &.rejected strong {
+    color: var(--status-danger);
+  }
+}
+
+/* THỐNG KÊ QUA ĐÊM */
+.overnight-overview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--sand);
+
+  > div {
+    flex: 1;
+  }
+
+  strong {
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .night-count {
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+}
+
+.moon-icon {
+  font-size: 24px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  > span {
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.request-card {
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.request-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vehicle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--sand);
+  font-size: 21px;
+}
+
+.vehicle-info {
+  flex: 1;
+  min-width: 0;
+
+  span {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  strong {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+}
+
+.status-chip {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 750;
+
+  &.pending {
+    background: var(--status-maint-bg);
+    border: 1px solid var(--status-maint-border);
+    color: var(--status-maint);
+  }
+
+  &.approved {
+    background: var(--status-free-bg);
+    border: 1px solid var(--status-free-border);
+    color: var(--status-free);
+  }
+
+  &.rejected {
+    background: var(--status-danger-bg);
+    border: 1px solid var(--status-danger-border);
+    color: var(--status-danger);
+  }
+
+  &.cancelled {
+    background: var(--sand);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+}
+
+.request-details {
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  span {
+    color: var(--muted);
+  }
+
+  strong {
+    color: var(--ink);
+    text-align: right;
+    font-size: 13px;
+  }
+}
+
+.night-section {
+  padding: 13px;
+  margin-top: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+}
+
+.night-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+
+  > span {
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--sand);
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
+.night-item {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.night-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.night-reason {
+  margin: 10px 0;
+
+  span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  p {
+    margin: 5px 0;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.booking-actions {
+  margin-top: 14px;
+}
+
+.action-button {
+  min-height: 44px;
+  padding: 10px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 750;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.approve-outline {
+  background: var(--status-free-bg);
+  color: var(--status-free);
+  border-color: var(--status-free-border);
+}
+
+.reject-button {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  border-color: var(--status-danger-border);
+}
+
+.approve-all-button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 13px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--status-free);
+  color: var(--paper);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #166534;
+  }
+}
+
+.booking-info {
+  padding: 12px;
+  margin-top: 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.approved-info,
+.success-note {
+  background: var(--status-free-bg);
+  border: 1px solid var(--status-free-border);
+  color: var(--status-free);
+}
+
+.rejected-info,
+.error-note {
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.cancelled-info {
+  background: var(--sand);
+  color: var(--muted);
+}
+
+.result-note {
+  padding: 13px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.warning-note {
+  padding: 12px;
+  margin-top: 12px;
+  border: 1px solid var(--status-maint-border);
+  border-radius: var(--radius-sm);
+  background: var(--status-maint-bg);
+  color: var(--status-maint);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.empty-state {
+  padding: 32px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+
+  strong {
+    font-size: 15px;
+  }
+
+  p {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.empty-icon {
+  margin-bottom: 12px;
+  font-size: 36px;
+}
+
+.legacy-section {
+  margin-top: 28px;
+}
+
+@media (max-width: 360px) {
+  .review-page {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  .request-card {
+    padding: 13px;
+  }
+
+  .review-header h1 {
+    font-size: 23px;
+  }
+}

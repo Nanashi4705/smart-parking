@@ -1,0 +1,238 @@
+/* =====================================
+   OPERATOR HOME
+===================================== */
+
+:host {
+  display: block;
+}
+
+.operator-page {
+  min-height: calc(100dvh - 64px);
+  padding: 20px 18px 36px;
+  box-sizing: border-box;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.operator-header {
+  margin-bottom: 24px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.operator-greeting {
+  margin: 14px 0 24px;
+}
+
+.eyebrow {
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.operator-greeting h1 {
+  margin: 10px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+}
+
+.lot-card {
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.parking-merged-info {
+  padding: 20px;
+}
+
+.merged-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.parking-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-dark);
+  color: var(--signal);
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.parking-availability {
+  flex: 1;
+  min-width: 0;
+}
+
+.availability-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.availability-count {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+
+  strong {
+    color: var(--ink);
+    font-size: 30px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.availability-percent {
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--status-free-border);
+  background: var(--status-free-bg);
+  color: var(--status-free);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  &.no-space {
+    border-color: var(--status-danger-border);
+    background: var(--status-danger-bg);
+    color: var(--status-danger);
+  }
+}
+
+.parking-progress {
+  height: 7px;
+  margin-top: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--sand);
+  overflow: hidden;
+}
+
+.parking-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-free-dot);
+  transition: width 0.25s ease;
+}
+
+/* CHI TIẾT TRẠNG THÁI */
+
+.parking-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: var(--ink);
+    font-weight: 800;
+  }
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+
+  &.available {
+    background: var(--status-free-dot);
+  }
+
+  &.occupied {
+    background: var(--status-occupied-dot);
+  }
+
+  &.reserved {
+    background: var(--status-reserved-dot);
+  }
+
+  &.maintenance {
+    background: var(--status-maint-dot);
+  }
+}
+
+/* NÚT XEM SƠ ĐỒ */
+
+.parking-map-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 13px 14px;
+  margin-top: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--signal);
+  color: var(--surface-dark);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+
+  &:active {
+    transform: scale(0.985);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+
+.map-icon {
+  display: grid;
+  place-items: center;
+}
+
+.map-arrow {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+
+@media (max-width: 360px) {
+  .operator-page {
+    padding: 18px 14px 30px;
+  }
+
+  .legend-item {
+    font-size: 12px;
+  }
+}

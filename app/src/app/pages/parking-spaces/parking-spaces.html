@@ -1,0 +1,90 @@
+<main class="phone-page spaces-page">
+  <header class="spaces-header">
+    <a routerLink="/customer" class="back-link">← Quay lại</a>
+    <span class="eyebrow">SƠ ĐỒ CHỖ ĐỖ</span>
+    <h1>Chỗ trống trong bãi</h1>
+    <p class="spaces-location">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
+      <span>Bãi đỗ xe Trung tâm A</span>
+    </p>
+  </header>
+@if (loading()) {
+  <p class="map-caption">
+    Đang tải trạng thái chỗ đỗ từ hệ thống...
+  </p>
+}
+
+@if (error()) {
+  <p class="map-caption map-error" role="alert">
+    {{ error() }}
+  </p>
+}
+  <section class="stats" aria-label="Trạng thái khu vực đang xem">
+    <div class="stat available-stat"><span>● Trống</span><strong>{{ availableCount() }}</strong></div>
+
+<div class="occupied-stat-card">
+
+  <span class="occupied-stat-label">
+    ● Đã đỗ
+  </span>
+
+  <strong class="occupied-stat-number">
+    {{ occupiedCount() }}
+  </strong>
+
+</div>
+
+    <div class="stat reserved-stat"><span>● Đã đặt</span><strong>{{ reservedCount() }}</strong></div>
+    <div class="stat maintenance-stat"><span>● Bảo trì</span><strong>{{ maintenanceCount() }}</strong></div>
+  </section>
+
+  <section class="floor-section" aria-label="Chọn tầng">
+    <h2>Chọn tầng gửi xe</h2>
+    <div class="floor-tabs" role="group" aria-label="Tầng bãi xe">
+      @for (floor of floors; track floor) {
+        <button type="button" [class.active]="activeFloor() === floor" [attr.aria-pressed]="activeFloor() === floor" (click)="changeFloor(floor)">Tầng {{ floor }}</button>
+      }
+    </div>
+  </section>
+
+  <section class="map-card" aria-label="Sơ đồ vị trí đỗ xe">
+    <div class="map-head"><h2>Khu A · Tầng {{ activeFloor() }}</h2><span>{{ availableCount() }}/{{ currentSpots().length }} còn trống</span></div>
+    <div class="legend" aria-label="Chú thích trạng thái">
+      <span><i class="available-dot"></i>Trống</span>
+      <span><i class="occupied-dot"></i>Đã đỗ</span>
+      <span><i class="reserved-dot"></i>Đã đặt</span>
+      <span><i class="maintenance-dot"></i>Bảo trì</span>
+    </div>
+    <div class="parking-grid">
+      @for (row of spotRows(); track row.label) {
+        <div class="parking-row">
+          <span class="row-label">{{ row.label }}</span>
+          @for (spot of row.spots; track spot.id) {
+            <button type="button" class="parking-spot" [class.available]="spot.status === 'available'" [class.occupied]="spot.status === 'occupied'" [class.reserved]="spot.status === 'reserved'" [class.maintenance]="spot.status === 'maintenance'" [class.selected]="selectedSpot() === spot.id" [disabled]="spot.status !== 'available'" [attr.aria-label]="'Ô ' + spot.id + ', ' + (spot.status === 'available' ? 'còn trống' : spot.status === 'reserved' ? 'đã đặt' : spot.status === 'maintenance' ? 'đang bảo trì' : 'đã đỗ')" [attr.aria-pressed]="spot.status === 'available' ? selectedSpot() === spot.id : null" (click)="selectSpot(spot)">
+              <span class="car-icon" aria-hidden="true">▣</span><small>{{ spot.id }}</small>
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <p class="map-caption">Chỉ có thể chọn ô màu xanh lá. Ô đang bảo trì sẽ không thể chọn.</p>
+  </section>
+
+  <section class="selection-panel" aria-label="Xác nhận lựa chọn">
+    <button
+      type="button"
+      class="select-button"
+      [disabled]="!selectedSpot() || loading() || !!error()"
+      (click)="confirmSelection()"
+    >
+                  {{selectedSpot()? 'Tạo yêu cầu cho chỗ ' + selectedSpot(): 'Chọn một chỗ trống'}}
+    </button>
+  <p>
+  Trạng thái chỗ đỗ được lấy trực tiếp từ Backend
+  và tự động cập nhật mỗi 5 giây.
+</p>
+  </section>
+</main>

@@ -1,0 +1,428 @@
+/* ===================================
+   SMART PARKING - OVERNIGHT REQUEST
+=================================== */
+
+:host {
+  display: block;
+}
+
+.overnight-page {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 20px 18px 45px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.overnight-header {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 22px;
+}
+
+.back-link {
+  align-self: flex-start;
+  margin-bottom: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.eyebrow {
+  margin-bottom: 8px;
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.overnight-header h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.overnight-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.info-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  margin-bottom: 18px;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.info-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  background: var(--surface-dark);
+  color: var(--signal);
+  border-radius: var(--radius-sm);
+  font-size: 20px;
+}
+
+.info-card strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+.info-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.overnight-form {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.overnight-form h2 {
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.form-field label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: var(--cream);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.form-field input,
+.form-field select {
+  min-height: 46px;
+}
+
+.form-field textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: var(--focus);
+  background: var(--paper);
+  box-shadow: 0 0 0 3px rgba(168, 64, 9, 0.14);
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.warning-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  margin-bottom: 18px;
+  background: var(--status-maint-bg);
+  border: 1px solid var(--status-maint-border);
+  border-radius: var(--radius-sm);
+
+  span {
+    font-size: 16px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--status-maint);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+}
+
+.submit-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 16px;
+  background: var(--signal);
+  color: var(--surface-dark);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--signal-hover);
+  }
+
+  &:disabled {
+    background: #cbd5d8;
+    color: #526069;
+    cursor: not-allowed;
+  }
+}
+
+.result-note {
+  margin-top: 16px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.success-note {
+  background: var(--status-free-bg);
+  border: 1px solid var(--status-free-border);
+  color: var(--status-free);
+}
+
+.error-note {
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.overnight-history {
+  margin-top: 26px;
+}
+
+.history-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.history-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.history-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+
+  strong {
+    font-size: 14px;
+    font-family: var(--font-mono);
+    color: var(--ink);
+  }
+}
+
+.overnight-status {
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.pending-status {
+  background: var(--status-maint-bg);
+  border: 1px solid var(--status-maint-border);
+  color: var(--status-maint);
+}
+
+.approved-status {
+  background: var(--status-free-bg);
+  border: 1px solid var(--status-free-border);
+  color: var(--status-free);
+}
+
+.rejected-status {
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.history-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  strong {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
+.history-reason {
+  margin-top: 13px;
+
+  span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+}
+
+.history-message {
+  margin-top: 13px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-message.pending-message {
+  background: var(--status-maint-bg);
+  color: var(--status-maint);
+}
+
+.history-message.approved-message {
+  background: var(--status-free-bg);
+  color: var(--status-free);
+}
+
+.history-message.rejected-message {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.history-empty {
+  padding: 28px 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+
+  > div {
+    font-size: 28px;
+    margin-bottom: 10px;
+  }
+
+  strong {
+    display: block;
+    font-size: 14px;
+  }
+
+  p {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.auto-location-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  margin: 10px 0 16px;
+  border-radius: var(--radius-sm);
+  background: var(--status-free-bg);
+  border: 1px solid var(--status-free-border);
+
+  > span {
+    color: var(--status-free);
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  strong {
+    display: block;
+    color: var(--status-free);
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+.overnight-form select:disabled {
+  background: var(--sand);
+  color: var(--muted);
+  opacity: 0.75;
+  cursor: not-allowed;
+}

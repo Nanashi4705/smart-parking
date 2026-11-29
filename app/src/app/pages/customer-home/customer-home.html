@@ -1,0 +1,616 @@
+<!-- SIDEBAR -->
+<app-sidebar
+  role="customer"
+  [sections]="sidebarSections"
+/>
+
+<main class="phone-page customer-page">
+
+  <!-- HEADER -->
+  <header class="customer-header">
+    <div class="home-hero">
+      <img class="home-photo" src="parking-track.jpg" alt="" />
+
+      <a routerLink="/" class="back-link">
+        ← Đổi vai trò
+      </a>
+
+      <div class="greeting">
+
+        <div class="greeting-copy">
+
+          <span class="eyebrow">
+            ỨNG DỤNG NGƯỜI DÙNG
+          </span>
+
+          <h1>
+            Xin chào,<br />
+            {{ demoUsers.activeUser().name }}
+          </h1>
+
+        </div>
+
+        <div class="user-vehicle">
+
+          <span class="vehicle-label">
+            Biển số xe
+          </span>
+
+          <strong class="vehicle-plate">
+            {{ demoUsers.activePlate() }}
+          </strong>
+
+        </div>
+
+        <!-- CHUYỂN USER -->
+        <button
+          type="button"
+          class="change-user-button"
+          [attr.aria-expanded]="showUserChooser()"
+          (click)="toggleUserChooser()"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+
+          <span>
+            User {{ demoUsers.selectedUserId() }}
+          </span>
+
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- DANH SÁCH USER -->
+    @if (showUserChooser()) {
+
+      <section class="user-chooser">
+
+        <div class="user-chooser-heading">
+          <strong>Chọn tài khoản</strong>
+          <span>Chế độ demo</span>
+        </div>
+
+        <div class="user-grid">
+
+          @for (
+            user of demoUsers.accounts;
+            track user.id
+          ) {
+
+            <button
+              type="button"
+              class="user-option"
+              [class.selected]="
+                demoUsers.selectedUserId() === user.id
+              "
+              (click)="changeUser(user.id)"
+            >
+
+              <span class="user-letter">
+                {{ user.id }}
+              </span>
+
+              <strong>
+                {{ user.name }}
+              </strong>
+
+              @if (
+                demoUsers.selectedUserId() === user.id
+              ) {
+                <small>✓ Đang chọn</small>
+              } @else {
+                <small>Chuyển sang</small>
+              }
+
+            </button>
+
+          }
+
+        </div>
+
+      </section>
+
+    }
+
+  </header>
+
+
+  <!-- =====================================
+       THẺ BÃI XE
+  ===================================== -->
+
+  <section class="lot-card">
+
+    <!-- THÔNG TIN CHỖ TRỐNG -->
+
+    <div class="parking-merged-info">
+
+      <div class="merged-top">
+
+        <div class="parking-icon">
+          P
+        </div>
+
+        <div class="parking-availability">
+
+          <span class="availability-label">
+            Chỗ trống hiện tại
+          </span>
+
+          <div class="availability-count">
+
+            <strong>
+              {{ parkingLoading() ? '...' :
+                 parkingError() ? '—' : availableSpaces() }}
+            </strong>
+
+            <span>
+              @if (parkingLoading()) {
+                Đang cập nhật...
+              } @else if (parkingError()) {
+                <span role="alert">Không có dữ liệu</span>
+              } @else {
+                / {{ totalSpaces() }} chỗ
+              }
+            </span>
+
+          </div>
+
+        </div>
+
+        <div class="availability-percent">
+
+          {{ parkingLoading() ? '...' :
+             parkingError() ? '!' : availablePercent() + '%' }}
+
+        </div>
+
+      </div>
+
+      <!-- THANH TIẾN ĐỘ -->
+
+      <div
+        class="parking-progress"
+        role="progressbar"
+        aria-label="Tỷ lệ chỗ trống"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="availablePercent()"
+      >
+
+        <div
+          class="parking-progress-fill"
+          [style.width.%]="
+            parkingError() ? 0 : availablePercent()
+          "
+        ></div>
+
+      </div>
+
+      <!-- CÁC CHỨC NĂNG BÃI XE -->
+
+      <div class="parking-actions">
+
+        <!-- MỞ CAMERA QUÉT QR -->
+
+        <button
+          type="button"
+          class="parking-map-link checkin-trigger"
+          [disabled]="isProcessing() || showSpotNotice()"
+          (click)="openCheckInScanner()"
+        >
+
+          <span class="map-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+              <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+              <rect x="7" y="7" width="4" height="4" />
+              <rect x="13" y="7" width="4" height="4" />
+              <rect x="7" y="13" width="4" height="4" />
+              <path d="M13 13h4v4h-4" />
+            </svg>
+          </span>
+
+          <span>
+            Quét QR tại cổng IN
+          </span>
+
+          <span class="map-arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+
+        </button>
+
+        <!-- XEM SƠ ĐỒ -->
+
+        <a
+          class="parking-map-link"
+          [routerLink]="parkingMapRoute"
+        >
+
+          <span class="map-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+          </span>
+
+          <span>
+            Xem sơ đồ đỗ xe theo tầng
+          </span>
+
+          <span class="map-arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+
+        </a>
+
+      </div>
+
+    </div>
+
+  </section>
+
+</main>
+
+
+<!-- =====================================
+     MODAL QUÉT QR
+===================================== -->
+
+@if (showCheckInScanner()) {
+
+  <div class="checkin-modal-backdrop">
+
+    <section
+      class="checkin-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scanner-title"
+    >
+
+      <header class="modal-header">
+
+        <div>
+
+          <span class="modal-eyebrow">
+            SMART PARKING
+          </span>
+
+          <h2 id="scanner-title">
+            Check-in gửi xe
+          </h2>
+
+          <p>
+            Quét mã QR tại cổng vào để xác nhận phiên gửi xe.
+          </p>
+
+        </div>
+
+        <button
+          type="button"
+          class="modal-close-button"
+          [disabled]="isProcessing()"
+          (click)="closeCheckInScanner()"
+          aria-label="Đóng camera"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+
+      </header>
+
+      <!-- USER ĐANG CHECK-IN -->
+
+      <div class="scanner-user">
+
+        <div class="scanner-user-avatar">
+          {{ demoUsers.selectedUserId() }}
+        </div>
+
+        <div class="scanner-user-info">
+
+          <strong>
+            {{ demoUsers.activeUser().name }}
+          </strong>
+
+          <span>
+            {{ demoUsers.activePlate() }}
+          </span>
+
+        </div>
+
+        <span class="scanner-user-status">
+          Đang chọn
+        </span>
+
+      </div>
+
+      <!-- CAMERA -->
+
+      <div
+        class="modal-video-wrapper"
+        [class.scanning]="isScanning()"
+      >
+
+        <video
+          #cameraVideo
+          autoplay
+          muted
+          playsinline
+        ></video>
+
+        @if (!isScanning()) {
+
+          <div class="modal-video-placeholder">
+
+            <div class="camera-icon" aria-hidden="true">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </div>
+
+            <strong>
+              Camera chưa được kích hoạt
+            </strong>
+
+            <span>
+              Nhấn nút bên dưới để bắt đầu quét QR.
+            </span>
+
+          </div>
+
+        }
+
+        @if (isScanning()) {
+
+          <div class="modal-scan-overlay">
+
+            <div class="modal-scan-frame">
+              <span class="scan-beam" aria-hidden="true"></span>
+            </div>
+
+            <p>
+              Đang tìm mã QR...
+            </p>
+
+          </div>
+
+        }
+
+      </div>
+
+      <!-- LỖI -->
+
+      @if (checkInError()) {
+
+        <div class="modal-error" role="alert">
+
+          <strong>
+            Không thể Check-in
+          </strong>
+
+          <p>
+            {{ checkInError() }}
+          </p>
+
+        </div>
+
+      }
+
+      <!-- ĐANG XỬ LÝ -->
+
+      @if (isProcessing()) {
+
+        <div class="modal-processing">
+
+          <span class="processing-spinner"></span>
+
+          <span>
+            Đang xác thực QR và phân bổ vị trí đỗ xe...
+          </span>
+
+        </div>
+
+      }
+
+      <!-- ĐIỀU KHIỂN CAMERA -->
+
+      <div class="modal-scanner-actions">
+
+        @if (isScanning()) {
+
+          <button
+            type="button"
+            class="modal-stop-button"
+            (click)="stopScanner()"
+          >
+            Dừng camera
+          </button>
+
+        } @else {
+
+          <button
+            type="button"
+            class="modal-start-button"
+            [disabled]="isProcessing()"
+            (click)="startScanner()"
+          >
+            {{ isProcessing()
+              ? 'Đang xử lý...'
+              : 'Bắt đầu quét QR'
+            }}
+          </button>
+
+        }
+
+      </div>
+
+    </section>
+
+  </div>
+
+}
+
+
+<!-- =====================================
+     THÔNG BÁO VỊ TRÍ ĐỖ XE
+===================================== -->
+
+@if (showSpotNotice() && checkedInSession(); as session) {
+
+  <div class="spot-notice-backdrop">
+
+    <section
+      class="spot-notice-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="spot-notice-title"
+    >
+
+      <!-- ICON THÀNH CÔNG -->
+
+      <div class="spot-success-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+
+      <span class="spot-success-label">
+        CHECK-IN THÀNH CÔNG
+      </span>
+
+      <h2 id="spot-notice-title">
+        Vị trí đỗ xe của bạn
+      </h2>
+
+      <p class="spot-notice-description">
+        Hệ thống đã phân bổ vị trí đỗ xe.
+        Vui lòng di chuyển đến đúng vị trí được chỉ định.
+      </p>
+
+      <!-- VỊ TRÍ ĐƯỢC PHÂN BỔ -->
+
+      <div class="assigned-spot">
+
+        <span class="assigned-spot-label">
+          VỊ TRÍ ĐỖ XE
+        </span>
+
+        <div class="assigned-spot-location">
+
+          <div class="location-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+          </div>
+
+          <div class="location-info">
+
+            <strong>
+              {{ session.floor }} – {{ session.spot }}
+            </strong>
+
+            <span>
+              Tầng {{ session.floor }}
+              · Ô {{ session.spot }}
+            </span>
+
+          </div>
+
+        </div>
+
+        <div class="assigned-spot-divider"></div>
+
+        <div class="assigned-vehicle">
+
+          <span>Biển số xe</span>
+
+          <strong>
+            {{ session.plate }}
+          </strong>
+
+        </div>
+
+        <div class="assigned-vehicle">
+
+          <span>Loại khách</span>
+
+          <strong>
+            {{ customerTypeLabel }}
+          </strong>
+
+        </div>
+
+        <div class="assigned-vehicle">
+
+          <span>Mã phiên</span>
+
+          <strong>
+            {{ session.sessionCode }}
+          </strong>
+
+        </div>
+
+      </div>
+
+      <!-- HƯỚNG DẪN -->
+
+      <div class="spot-instruction">
+
+        <span class="instruction-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2" />
+            <circle cx="6.5" cy="16.5" r="2.5" />
+            <circle cx="16.5" cy="16.5" r="2.5" />
+          </svg>
+        </span>
+
+        <p>
+          Hãy di chuyển đến tầng
+          <strong>{{ session.floor }}</strong>
+          và đỗ xe tại ô
+          <strong>{{ session.spot }}</strong>.
+        </p>
+
+      </div>
+
+      <!-- XÁC NHẬN -->
+
+      <button
+        type="button"
+        class="spot-confirm-button"
+        (click)="closeSpotNotice()"
+      >
+        ĐÃ HIỂU – BẮT ĐẦU DI CHUYỂN
+      </button>
+
+      <span class="spot-footer">
+        SMART PARKING · PARKING GUIDANCE SYSTEM
+      </span>
+
+    </section>
+
+  </div>
+
+}
