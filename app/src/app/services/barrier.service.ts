@@ -328,21 +328,30 @@ private applyRemoteMessage(payload: unknown): void {
 
 
   // =====================================
-  // 8. NHẬN TRẠNG THÁI TỪ THIẾT BỊ IN
+  // 8. NHẬN TRẠNG THÁI TỪ THIẾT BỊ
   // =====================================
+
+  syncGateStateFromHardware(
+    gate: GateId,
+    state: GateState
+  ): void {
+
+    // Trạng thái thiết bị là nguồn dữ liệu chính
+    this.clearAutoCloseTimer(gate);
+
+    this.setState(
+      gate,
+      state,
+      'HARDWARE'
+    );
+
+  }
 
   syncEntryStateFromHardware(
     state: GateState
   ): void {
 
-    // Trạng thái thiết bị là nguồn dữ liệu chính
-    this.clearAutoCloseTimer('entry');
-
-    this.setState(
-      'entry',
-      state,
-      'HARDWARE'
-    );
+    this.syncGateStateFromHardware('entry', state);
 
   }
 

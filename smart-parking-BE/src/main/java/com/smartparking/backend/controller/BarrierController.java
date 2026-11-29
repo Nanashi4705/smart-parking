@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -25,12 +26,16 @@ public class BarrierController {
     }
 
     @PostMapping("/open")
-    public BarrierStatusResponse open() {
-        return mqttHardwareBridgeService.publishGateCommand("OPEN");
+    public BarrierStatusResponse open(
+            @RequestParam(name = "gate", defaultValue = "IN") String gate
+    ) {
+        return mqttHardwareBridgeService.publishGateCommand(gate, "OPEN");
     }
 
     @PostMapping("/close")
-    public BarrierStatusResponse close() {
-        return mqttHardwareBridgeService.publishGateCommand("CLOSE");
+    public BarrierStatusResponse close(
+            @RequestParam(name = "gate", defaultValue = "IN") String gate
+    ) {
+        return mqttHardwareBridgeService.publishGateCommand(gate, "CLOSE");
     }
 }

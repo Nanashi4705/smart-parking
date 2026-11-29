@@ -448,7 +448,7 @@ public class PaymentService {
 
         // 5. Lưu giao dịch
         Payment saved = paymentRepository.saveAndFlush(payment);
-        mqttBridge.publishGateCommand("OPEN");
+        mqttBridge.openOutGateTemporarily(MqttHardwareBridgeService.DEFAULT_OUT_AUTO_CLOSE_MS);
         return saved;
     }
 

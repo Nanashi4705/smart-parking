@@ -120,4 +120,9 @@ public interface ParkingSessionRepository
             Collection<ParkingSessionStatus> statuses
     );
 
+    Optional<ParkingSession> findFirstBySpot_IdAndStatusOrderByCheckInTimeDesc(
+            Long spotId,
+            ParkingSessionStatus status
+    );
+
 }

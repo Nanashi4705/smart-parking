@@ -192,9 +192,10 @@ export class OperatorBarrier implements OnInit, OnDestroy {
         this.carAtGate.set(status.carAtGate);
         this.hardwareOnline.set(status.mqttConnected);
         if (status.mqttConnected) {
-          this.barrier.syncEntryStateFromHardware(
-            status.gateState === 'OPEN' ? 'open' : 'closed'
-          );
+          const inState = (status.inGateState ?? status.gateState) === 'OPEN' ? 'open' : 'closed';
+          const outState = status.outGateState === 'OPEN' ? 'open' : 'closed';
+          this.barrier.syncGateStateFromHardware('entry', inState);
+          this.barrier.syncGateStateFromHardware('exit', outState);
         }
       }
     });
@@ -369,10 +370,8 @@ export class OperatorBarrier implements OnInit, OnDestroy {
       nextPaymentCode
     );
 
-    // Mở Barrier OUT và tự động đóng sau 5 giây
-
+    // Cập nhật trạng thái UI (Backend PaymentService đã gửi lệnh mở OUT & hẹn đóng sau 5s)
     this.barrier.openExitAfterPayment();
-    this.barrierApi.open().subscribe({ error: () => {} });
 
     this.message.set(
       `Đã xác nhận thanh toán ${nextPaymentCode}. Barrier OUT đang mở và sẽ tự động đóng sau 5 giây.`
@@ -523,9 +522,10 @@ export class OperatorBarrier implements OnInit, OnDestroy {
 
     );
 
+    const apiGate = gate === 'entry' ? 'IN' : 'OUT';
     const req$ = state === 'open'
-      ? this.barrierApi.open()
-      : this.barrierApi.close();
+      ? this.barrierApi.open(apiGate)
+      : this.barrierApi.close(apiGate);
 
     req$.subscribe({
       next: status => {

@@ -2,8 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+export type ApiGateCode = 'IN' | 'OUT';
+
 export interface BarrierStatusApiResponse {
-  gateState: 'OPEN' | 'CLOSED';
+  inGateState: 'OPEN' | 'CLOSED';
+  outGateState: 'OPEN' | 'CLOSED';
+  gateState?: 'OPEN' | 'CLOSED';
   carAtGate: boolean;
   mqttConnected: boolean;
   updatedAt: string;
@@ -20,11 +24,11 @@ export class BarrierApiService {
     return this.http.get<BarrierStatusApiResponse>(`${this.apiUrl}/status`);
   }
 
-  open(): Observable<BarrierStatusApiResponse> {
-    return this.http.post<BarrierStatusApiResponse>(`${this.apiUrl}/open`, {});
+  open(gate: ApiGateCode = 'IN'): Observable<BarrierStatusApiResponse> {
+    return this.http.post<BarrierStatusApiResponse>(`${this.apiUrl}/open?gate=${gate}`, {});
   }
 
-  close(): Observable<BarrierStatusApiResponse> {
-    return this.http.post<BarrierStatusApiResponse>(`${this.apiUrl}/close`, {});
+  close(gate: ApiGateCode = 'IN'): Observable<BarrierStatusApiResponse> {
+    return this.http.post<BarrierStatusApiResponse>(`${this.apiUrl}/close?gate=${gate}`, {});
   }
 }

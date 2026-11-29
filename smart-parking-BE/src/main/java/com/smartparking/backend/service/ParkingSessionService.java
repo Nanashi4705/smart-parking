@@ -374,8 +374,12 @@ public class ParkingSessionService {
         ParkingSession saved =
                 sessionRepository.saveAndFlush(session);
 
-        mqttBridge.publishSlotReserve(selectedSpot.getFloorCode(), selectedSpot.getSpotCode(), true);
-        mqttBridge.publishGateCommand("OPEN");
+        mqttBridge.publishSlotLedMode(
+                selectedSpot.getFloorCode(),
+                selectedSpot.getSpotCode(),
+                MqttHardwareBridgeService.LED_GUIDE_BLINK
+        );
+        mqttBridge.publishGateCommand("IN", "OPEN");
         mqttBridge.publishOled();
 
         return ParkingSessionResponse.from(saved);
@@ -544,8 +548,12 @@ public class ParkingSessionService {
         ParkingSession saved =
                 sessionRepository.saveAndFlush(session);
 
-        mqttBridge.publishSlotReserve(spot.getFloorCode(), spot.getSpotCode(), true);
-        mqttBridge.publishGateCommand("OPEN");
+        mqttBridge.publishSlotLedMode(
+                spot.getFloorCode(),
+                spot.getSpotCode(),
+                MqttHardwareBridgeService.LED_GUIDE_BLINK
+        );
+        mqttBridge.publishGateCommand("IN", "OPEN");
         mqttBridge.publishOled();
 
         return ParkingSessionResponse.from(saved);
@@ -558,6 +566,20 @@ public class ParkingSessionService {
     @Transactional
     public ParkingSessionResponse checkOut(
             String sessionCode
+    ) {
+        return performCheckOut(sessionCode, false);
+    }
+
+    @Transactional
+    public ParkingSessionResponse checkOutFromHardware(
+            String sessionCode
+    ) {
+        return performCheckOut(sessionCode, true);
+    }
+
+    private ParkingSessionResponse performCheckOut(
+            String sessionCode,
+            boolean allowClockFallback
     ) {
 
         if (sessionCode == null || sessionCode.isBlank()) {
@@ -596,11 +618,14 @@ public class ParkingSessionService {
         if (!checkOutTime.isAfter(
                 session.getCheckInTime()
         )) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Thời gian OUT Clock phải sau thời gian IN Clock"
-            );
+            if (allowClockFallback) {
+                checkOutTime = session.getCheckInTime().plusSeconds(1);
+            } else {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Thời gian OUT Clock phải sau thời gian IN Clock"
+                );
+            }
         }
 
         // 3. CHUYỂN SESSION SANG CHỜ THANH TOÁN

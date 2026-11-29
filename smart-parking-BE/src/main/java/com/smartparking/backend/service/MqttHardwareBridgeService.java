@@ -1,7 +1,10 @@
 package com.smartparking.backend.service;
 
+import com.smartparking.backend.entity.ParkingSession;
 import com.smartparking.backend.entity.ParkingSpot;
+import com.smartparking.backend.enums.ParkingSessionStatus;
 import com.smartparking.backend.enums.ParkingSpotStatus;
+import com.smartparking.backend.repository.ParkingSessionRepository;
 import com.smartparking.backend.repository.ParkingSpotRepository;
 import com.smartparking.backend.repository.ReservationRepository;
 import com.smartparking.backend.response.BarrierStatusResponse;
@@ -16,6 +19,7 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,6 +31,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +44,11 @@ import java.util.regex.Pattern;
 public class MqttHardwareBridgeService {
 
     private static final Logger log = LoggerFactory.getLogger(MqttHardwareBridgeService.class);
+
+    public static final int LED_OFF = 0;
+    public static final int LED_SOLID = 1;
+    public static final int LED_GUIDE_BLINK = 2;
+    public static final long DEFAULT_OUT_AUTO_CLOSE_MS = 5000L;
 
     private static final String TOPIC_SUB_SLOTS_STATUS = "parking/slots/status";
     private static final String TOPIC_SUB_GATE_STATUS = "parking/gate/status";
@@ -44,9 +59,18 @@ public class MqttHardwareBridgeService {
     private static final Pattern SLOT_CODE_PATTERN = Pattern.compile("\"slot_code\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern IS_OCCUPIED_PATTERN = Pattern.compile("\"is_occupied\"\\s*:\\s*(\\d+)");
     private static final Pattern CAR_AT_GATE_PATTERN = Pattern.compile("\"car_at_gate\"\\s*:\\s*(\\d+|true|false)");
+    private static final Pattern IN_STATE_PATTERN = Pattern.compile("\"in_state\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern OUT_STATE_PATTERN = Pattern.compile("\"out_state\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern GATE_STATE_PATTERN = Pattern.compile("\"gate_state\"\\s*:\\s*\"([^\"]+)\"");
 
     private record HardwareMapping(int nodeId, int slotIndex, String floorCode, String spotCode, String shortLabel) {
+    }
+
+    private record SlotTransitionResult(
+            boolean changed,
+            Boolean hasActiveReservation,
+            String autoCheckOutSessionCode
+    ) {
     }
 
     private static final Map<String, HardwareMapping> HARDWARE_TO_SPOT = Map.of(
@@ -65,7 +89,16 @@ public class MqttHardwareBridgeService {
 
     private final ParkingSpotRepository spotRepository;
     private final ReservationRepository reservationRepository;
+    private final ParkingSessionRepository sessionRepository;
+    private final ObjectProvider<ParkingSessionService> sessionServiceProvider;
     private final TransactionTemplate transactionTemplate;
+    private final Set<String> guidingSpotKeys = ConcurrentHashMap.newKeySet();
+    private final Object outGateLock = new Object();
+    private final ScheduledExecutorService gateScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "mqtt-out-gate-timer");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Value("${mqtt.enabled:true}")
     private boolean mqttEnabled;
@@ -76,18 +109,27 @@ public class MqttHardwareBridgeService {
     @Value("${mqtt.client-id:SpringBoot_Parking_Backend}")
     private String clientId;
 
+    @Value("${mqtt.topic-prefix:}")
+    private String topicPrefix = "";
+
     private MqttClient mqttClient;
-    private volatile String gateState = "CLOSED";
+    private ScheduledFuture<?> outAutoCloseFuture;
+    private volatile String inGateState = "CLOSED";
+    private volatile String outGateState = "CLOSED";
     private volatile boolean carAtGate = false;
     private volatile String updatedAt = Instant.now().toString();
 
     public MqttHardwareBridgeService(
             ParkingSpotRepository spotRepository,
             ReservationRepository reservationRepository,
+            ParkingSessionRepository sessionRepository,
+            ObjectProvider<ParkingSessionService> sessionServiceProvider,
             TransactionTemplate transactionTemplate
     ) {
         this.spotRepository = spotRepository;
         this.reservationRepository = reservationRepository;
+        this.sessionRepository = sessionRepository;
+        this.sessionServiceProvider = sessionServiceProvider;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -104,7 +146,13 @@ public class MqttHardwareBridgeService {
                 public void connectComplete(boolean reconnect, String serverURI) {
                     log.info("[MQTT] {} to {}", reconnect ? "Reconnected" : "Connected", serverURI);
                     try {
-                        mqttClient.subscribe(new String[]{TOPIC_SUB_SLOTS_STATUS, TOPIC_SUB_GATE_STATUS}, new int[]{1, 1});
+                        mqttClient.subscribe(
+                                new String[]{
+                                        resolveTopic(TOPIC_SUB_SLOTS_STATUS),
+                                        resolveTopic(TOPIC_SUB_GATE_STATUS)
+                                },
+                                new int[]{1, 1}
+                        );
                         syncAllHardwareState();
                     } catch (Exception ex) {
                         log.warn("[MQTT] Failed after connect subscribe/sync: {}", ex.getMessage());
@@ -139,6 +187,13 @@ public class MqttHardwareBridgeService {
 
     @PreDestroy
     public void stop() {
+        synchronized (outGateLock) {
+            if (outAutoCloseFuture != null) {
+                outAutoCloseFuture.cancel(false);
+                outAutoCloseFuture = null;
+            }
+        }
+        gateScheduler.shutdownNow();
         if (mqttClient != null) {
             try {
                 if (mqttClient.isConnected()) {
@@ -156,20 +211,85 @@ public class MqttHardwareBridgeService {
     }
 
     public BarrierStatusResponse getBarrierStatus() {
-        return new BarrierStatusResponse(gateState, carAtGate, isConnected(), updatedAt);
+        return new BarrierStatusResponse(inGateState, outGateState, inGateState, carAtGate, isConnected(), updatedAt);
     }
 
     public BarrierStatusResponse publishGateCommand(String action) {
-        String normalized = "OPEN".equalsIgnoreCase(action) ? "OPEN" : "CLOSE";
-        gateState = "OPEN".equals(normalized) ? "OPEN" : "CLOSED";
-        updatedAt = Instant.now().toString();
+        return publishGateCommand("IN", action);
+    }
 
-        String json = "{\"action\":\"" + normalized + "\"}";
-        publish(TOPIC_PUB_GATE_CMD, json);
+    public BarrierStatusResponse publishGateCommand(String gate, String action) {
+        String normalizedGate = "OUT".equalsIgnoreCase(gate) ? "OUT" : "IN";
+        String normalizedAction = "OPEN".equalsIgnoreCase(action) ? "OPEN" : "CLOSE";
+        if ("OUT".equals(normalizedGate)) {
+            synchronized (outGateLock) {
+                if (outAutoCloseFuture != null) {
+                    outAutoCloseFuture.cancel(false);
+                    outAutoCloseFuture = null;
+                }
+                sendGateCommand(normalizedGate, normalizedAction);
+            }
+        } else {
+            sendGateCommand(normalizedGate, normalizedAction);
+        }
         return getBarrierStatus();
     }
 
+    public BarrierStatusResponse openOutGateTemporarily(long delayMs) {
+        long safeDelayMs = Math.max(1000L, delayMs);
+        synchronized (outGateLock) {
+            if (outAutoCloseFuture != null) {
+                outAutoCloseFuture.cancel(false);
+                outAutoCloseFuture = null;
+            }
+            sendGateCommand("OUT", "OPEN");
+            final ScheduledFuture<?>[] holder = new ScheduledFuture<?>[1];
+            holder[0] = gateScheduler.schedule(() -> {
+                try {
+                    synchronized (outGateLock) {
+                        if (outAutoCloseFuture != holder[0]) {
+                            return;
+                        }
+                        sendGateCommand("OUT", "CLOSE");
+                        outAutoCloseFuture = null;
+                    }
+                } catch (Throwable ex) {
+                    log.warn("[MQTT] Failed auto-closing OUT gate: {}", ex.getMessage());
+                }
+            }, safeDelayMs, TimeUnit.MILLISECONDS);
+            outAutoCloseFuture = holder[0];
+        }
+        return getBarrierStatus();
+    }
+
+    private void sendGateCommand(String normalizedGate, String normalizedAction) {
+        String state = "OPEN".equals(normalizedAction) ? "OPEN" : "CLOSED";
+        if ("OUT".equals(normalizedGate)) {
+            outGateState = state;
+        } else {
+            inGateState = state;
+        }
+        updatedAt = Instant.now().toString();
+
+        String json = String.format("{\"gate\":\"%s\",\"action\":\"%s\"}", normalizedGate, normalizedAction);
+        publish(resolveTopic(TOPIC_PUB_GATE_CMD), json);
+    }
+
     public void publishSlotReserve(String floorCode, String spotCode, boolean reserved) {
+        publishSlotLedMode(floorCode, spotCode, reserved ? LED_SOLID : LED_OFF);
+    }
+
+    public void publishSlotLedMode(String floorCode, String spotCode, int ledMode) {
+        int normalizedMode = Math.max(LED_OFF, Math.min(LED_GUIDE_BLINK, ledMode));
+        String spotKey = buildSpotKey(floorCode, spotCode);
+        if (spotKey != null) {
+            if (normalizedMode == LED_GUIDE_BLINK) {
+                guidingSpotKeys.add(spotKey);
+            } else {
+                guidingSpotKeys.remove(spotKey);
+            }
+        }
+
         HardwareMapping mapping = findHardwareMapping(floorCode, spotCode);
         if (mapping == null) {
             return;
@@ -178,9 +298,9 @@ public class MqttHardwareBridgeService {
                 "{\"node_id\":%d,\"slot_index\":%d,\"is_reserved\":%d}",
                 mapping.nodeId(),
                 mapping.slotIndex(),
-                reserved ? 1 : 0
+                normalizedMode
         );
-        publish(TOPIC_PUB_SLOTS_RESERVE, json);
+        publish(resolveTopic(TOPIC_PUB_SLOTS_RESERVE), json);
     }
 
     public void publishOled() {
@@ -217,7 +337,7 @@ public class MqttHardwareBridgeService {
             }
 
             String json = String.format("{\"free_slots\":%d,\"text\":\"%s\"}", freeSlots, escapeJson(text));
-            publish(TOPIC_PUB_GATE_OLED, json);
+            publish(resolveTopic(TOPIC_PUB_GATE_OLED), json);
         } catch (Exception ex) {
             log.warn("[MQTT] Failed to publish OLED update: {}", ex.getMessage());
         }
@@ -226,23 +346,40 @@ public class MqttHardwareBridgeService {
     private void syncAllHardwareState() {
         List<ParkingSpot> spots = spotRepository.findAllByOrderByFloorCodeAscSpotCodeAsc();
         for (ParkingSpot spot : spots) {
-            boolean ledOn = spot.getStatus() == ParkingSpotStatus.RESERVED
-                    || spot.getStatus() == ParkingSpotStatus.MAINTENANCE;
-            publishSlotReserve(spot.getFloorCode(), spot.getSpotCode(), ledOn);
+            int mode = LED_OFF;
+            if (spot.getStatus() == ParkingSpotStatus.MAINTENANCE) {
+                mode = LED_SOLID;
+            } else if (spot.getStatus() == ParkingSpotStatus.RESERVED) {
+                String spotKey = buildSpotKey(spot.getFloorCode(), spot.getSpotCode());
+                boolean isGuiding = (spotKey != null && guidingSpotKeys.contains(spotKey))
+                        || sessionRepository.existsBySpot_IdAndStatusIn(
+                                spot.getId(),
+                                List.of(ParkingSessionStatus.ACTIVE)
+                        );
+                mode = isGuiding ? LED_GUIDE_BLINK : LED_SOLID;
+            }
+            publishSlotLedMode(spot.getFloorCode(), spot.getSpotCode(), mode);
         }
         publishOled();
     }
 
     private void handleIncomingMessage(String topic, String payload) {
         try {
-            if (TOPIC_SUB_SLOTS_STATUS.equals(topic)) {
+            if (resolveTopic(TOPIC_SUB_SLOTS_STATUS).equals(topic)) {
                 handleSlotStatusPayload(payload);
-            } else if (TOPIC_SUB_GATE_STATUS.equals(topic)) {
+            } else if (resolveTopic(TOPIC_SUB_GATE_STATUS).equals(topic)) {
                 handleGateStatusPayload(payload);
             }
         } catch (Exception ex) {
             log.warn("[MQTT] Failed to process message on {}: {}", topic, ex.getMessage());
         }
+    }
+
+    private String resolveTopic(String baseTopic) {
+        if (topicPrefix == null || topicPrefix.isBlank()) {
+            return baseTopic;
+        }
+        return topicPrefix + baseTopic;
     }
 
     private void handleSlotStatusPayload(String payload) {
@@ -259,7 +396,12 @@ public class MqttHardwareBridgeService {
             return;
         }
 
-        Boolean[] notifyState = transactionTemplate.execute(status -> {
+        String spotKey = buildSpotKey(mapping.floorCode(), mapping.spotCode());
+        if (occupied && spotKey != null) {
+            guidingSpotKeys.remove(spotKey);
+        }
+
+        SlotTransitionResult transition = transactionTemplate.execute(status -> {
             Optional<ParkingSpot> opt = spotRepository.findByFloorCodeAndSpotCode(
                     mapping.floorCode(),
                     mapping.spotCode()
@@ -277,23 +419,70 @@ public class MqttHardwareBridgeService {
                 if (spot.getStatus() == ParkingSpotStatus.AVAILABLE || spot.getStatus() == ParkingSpotStatus.RESERVED) {
                     spot.occupy();
                     spotRepository.saveAndFlush(spot);
-                    return new Boolean[]{Boolean.TRUE, null};
+                    return new SlotTransitionResult(true, null, null);
                 }
             } else {
                 // Only transition OCCUPIED -> AVAILABLE/RESERVED; ignore heartbeat 0 on RESERVED/AVAILABLE/MAINTENANCE
                 if (spot.getStatus() == ParkingSpotStatus.OCCUPIED) {
+                    Optional<ParkingSession> activeSession =
+                            sessionRepository.findFirstBySpot_IdAndStatusOrderByCheckInTimeDesc(
+                                    spot.getId(),
+                                    ParkingSessionStatus.ACTIVE
+                            );
+                    if (activeSession.isPresent() && sessionServiceProvider.getIfAvailable() != null) {
+                        return new SlotTransitionResult(false, null, activeSession.get().getSessionCode());
+                    }
+
                     boolean hasActiveRes = reservationRepository.countActiveReservationsForSpot(spot.getId()) > 0;
                     spot.release(hasActiveRes);
                     spotRepository.saveAndFlush(spot);
-                    return new Boolean[]{Boolean.TRUE, hasActiveRes};
+                    return new SlotTransitionResult(true, hasActiveRes, null);
                 }
             }
             return null;
         });
 
-        if (notifyState != null && Boolean.TRUE.equals(notifyState[0])) {
-            if (notifyState[1] != null) {
-                publishSlotReserve(mapping.floorCode(), mapping.spotCode(), notifyState[1]);
+        if (transition == null) {
+            return;
+        }
+
+        if (transition.autoCheckOutSessionCode() != null) {
+            if (spotKey != null) {
+                guidingSpotKeys.remove(spotKey);
+            }
+            ParkingSessionService sessionService = sessionServiceProvider.getIfAvailable();
+            if (sessionService != null) {
+                try {
+                    sessionService.checkOutFromHardware(transition.autoCheckOutSessionCode());
+                    log.info(
+                            "[MQTT] Auto check-out session {} when car left {}:{}",
+                            transition.autoCheckOutSessionCode(),
+                            mapping.floorCode(),
+                            mapping.spotCode()
+                    );
+                } catch (Exception ex) {
+                    log.warn(
+                            "[MQTT] Failed auto check-out session {} on {}:{} -> {}",
+                            transition.autoCheckOutSessionCode(),
+                            mapping.floorCode(),
+                            mapping.spotCode(),
+                            ex.getMessage()
+                    );
+                }
+            }
+            return;
+        }
+
+        if (transition.changed()) {
+            if (!occupied && spotKey != null) {
+                guidingSpotKeys.remove(spotKey);
+            }
+            if (transition.hasActiveReservation() != null) {
+                publishSlotLedMode(
+                        mapping.floorCode(),
+                        mapping.spotCode(),
+                        Boolean.TRUE.equals(transition.hasActiveReservation()) ? LED_SOLID : LED_OFF
+                );
             }
             publishOled();
         }
@@ -305,12 +494,28 @@ public class MqttHardwareBridgeService {
             String raw = carMatcher.group(1);
             carAtGate = "1".equals(raw) || "true".equalsIgnoreCase(raw);
         }
-        Matcher gateMatcher = GATE_STATE_PATTERN.matcher(payload);
-        if (gateMatcher.find()) {
-            String rawGate = gateMatcher.group(1).trim().toUpperCase(Locale.ROOT);
-            gateState = "OPEN".equals(rawGate) ? "OPEN" : "CLOSED";
+
+        Matcher inMatcher = IN_STATE_PATTERN.matcher(payload);
+        if (inMatcher.find()) {
+            inGateState = normalizeGateState(inMatcher.group(1));
+        } else {
+            Matcher gateMatcher = GATE_STATE_PATTERN.matcher(payload);
+            if (gateMatcher.find()) {
+                inGateState = normalizeGateState(gateMatcher.group(1));
+            }
         }
+
+        Matcher outMatcher = OUT_STATE_PATTERN.matcher(payload);
+        if (outMatcher.find()) {
+            outGateState = normalizeGateState(outMatcher.group(1));
+        }
+
         updatedAt = Instant.now().toString();
+    }
+
+    private String normalizeGateState(String rawState) {
+        String normalized = rawState.trim().toUpperCase(Locale.ROOT);
+        return "OPEN".equals(normalized) ? "OPEN" : "CLOSED";
     }
 
     private void publish(String topic, String jsonPayload) {
@@ -328,12 +533,16 @@ public class MqttHardwareBridgeService {
         }
     }
 
-    private HardwareMapping findHardwareMapping(String floorCode, String spotCode) {
+    private String buildSpotKey(String floorCode, String spotCode) {
         if (floorCode == null || spotCode == null) {
             return null;
         }
-        String key = floorCode.trim().toUpperCase(Locale.ROOT) + ":" + spotCode.trim().toUpperCase(Locale.ROOT);
-        return SPOT_KEY_TO_HARDWARE.get(key);
+        return floorCode.trim().toUpperCase(Locale.ROOT) + ":" + spotCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private HardwareMapping findHardwareMapping(String floorCode, String spotCode) {
+        String key = buildSpotKey(floorCode, spotCode);
+        return key != null ? SPOT_KEY_TO_HARDWARE.get(key) : null;
     }
 
     private String escapeJson(String value) {

@@ -16,7 +16,7 @@ const char* MQTT_CLIENT_ID = "ESP32_Parking_Gateway";
 
 uint8_t nodeFloor1Mac[] = {0x3C, 0x61, 0x05, 0xDD, 0xD6, 0x4A}; // ESP8266 Tầng 1
 uint8_t nodeFloor2Mac[] = {0x50, 0x02, 0x91, 0x7A, 0xAC, 0x38}; // ESP8266 Tầng 2
-uint8_t nodeGateMac[]   = {0xB4, 0xBF, 0xE9, 0xE7, 0xDC, 0xD0}; // Thay bằng MAC STA Node Cổng
+uint8_t nodeGateMac[]   = {0xB4, 0xBF, 0xE9, 0xE7, 0xDC, 0xD0}; // ESP32 Node Cổng
 
 // ==========================================
 // 2. TOPIC MQTT
@@ -28,7 +28,7 @@ const char* TOPIC_SUB_GATE_CMD     = "parking/gate/cmd";
 const char* TOPIC_SUB_GATE_OLED    = "parking/gate/oled";
 
 // ==========================================
-// 3. CẤU TRÚC GÓI TIN ESP-NOW
+// 3. CẤU TRÚC GÓI TIN ESP-NOW (KHỚP 100% NODE CỔNG MỚI)
 // ==========================================
 typedef struct {
   uint8_t node_id;
@@ -44,12 +44,14 @@ typedef struct {
 } struct_slot_cmd;
 
 typedef struct {
-  uint8_t car_at_gate;
-  uint8_t gate_state;
+  uint8_t car_at_gate;   // 0 = Không có xe ở cổng IN, 1 = Có xe ở cổng IN
+  uint8_t in_state;      // Cổng IN:  0 = CLOSED, 1 = OPEN
+  uint8_t out_state;     // Cổng OUT: 0 = CLOSED, 1 = OPEN
 } struct_gate_status;
 
 typedef struct {
   uint8_t cmd_type;      // 1 = Barrier, 2 = OLED
+  uint8_t gate_id;       // 1 = Cổng IN, 2 = Cổng OUT
   uint8_t gate_action;   // 1 = OPEN, 0 = CLOSE
   uint8_t free_slots;
   char oled_text[31];
@@ -69,7 +71,7 @@ bool registerEspNowPeer(const uint8_t* peerMac) {
   esp_now_peer_info_t peerInfo = {};
   memcpy(peerInfo.peer_addr, peerMac, 6);
   peerInfo.channel = 0;
-  peerInfo.ifidx   = WIFI_IF_STA; // Đồng bộ với giao diện STA (:90)
+  peerInfo.ifidx   = WIFI_IF_STA;
   peerInfo.encrypt = false;
 
   esp_err_t res = esp_now_add_peer(&peerInfo);
@@ -87,7 +89,8 @@ void sendToNode(const uint8_t* targetMac, const struct_slot_cmd* cmd) {
 
 void sendToGate(const struct_gate_downlink* msg) {
   esp_err_t res = esp_now_send(nodeGateMac, (const uint8_t*)msg, sizeof(struct_gate_downlink));
-  Serial.printf("[TX->GATE] Cmd %d (%s)\n", msg->cmd_type, esp_err_to_name(res));
+  Serial.printf("[TX->GATE] Cmd %d | Gate %d | Action %d (%s)\n",
+                msg->cmd_type, msg->gate_id, msg->gate_action, esp_err_to_name(res));
 }
 
 void OnDataRecv(const esp_now_recv_info_t* info, const uint8_t* incomingData, int len) {
@@ -112,14 +115,18 @@ void OnDataSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status) {
 // ==========================================
 void setupWiFi() {
   WiFi.mode(WIFI_AP_STA);
+  WiFi.setSleep(false);
+  esp_wifi_set_ps(WIFI_PS_NONE);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Dang ket noi Wi-Fi");
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
   }
-  Serial.printf("\n[WIFI] Connected | STA MAC: %s | Channel: %d\n",
-                WiFi.macAddress().c_str(), WiFi.channel());
+  WiFi.setSleep(false);
+  esp_wifi_set_ps(WIFI_PS_NONE);
+  Serial.printf("\n[WIFI] Connected | STA MAC: %s | SoftAP MAC: %s | Channel: %d\n",
+                WiFi.macAddress().c_str(), WiFi.softAPmacAddress().c_str(), WiFi.channel());
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
@@ -132,15 +139,18 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     cmd.slot_index  = doc["slot_index"] | 0;
     cmd.is_reserved = doc["is_reserved"] | 0;
 
-    if ((cmd.node_id == 1 || cmd.node_id == 2) && cmd.slot_index < 2 && cmd.is_reserved <= 1) {
+    if ((cmd.node_id == 1 || cmd.node_id == 2) && cmd.slot_index < 2 && cmd.is_reserved <= 2) {
       sendToNode((cmd.node_id == 1) ? nodeFloor1Mac : nodeFloor2Mac, &cmd);
     }
   }
   else if (strcmp(topic, TOPIC_SUB_GATE_CMD) == 0) {
+    const char* gate   = doc["gate"] | "IN"; // Mặc định "IN" nếu không truyền trường "gate"
     const char* action = doc["action"];
+
     if (action && (strcmp(action, "OPEN") == 0 || strcmp(action, "CLOSE") == 0)) {
       struct_gate_downlink msg = {};
       msg.cmd_type    = 1;
+      msg.gate_id     = (strcmp(gate, "OUT") == 0) ? 2 : 1;
       msg.gate_action = (strcmp(action, "OPEN") == 0) ? 1 : 0;
       sendToGate(&msg);
     }
@@ -188,14 +198,17 @@ void processQueues() {
 
   struct_gate_status receivedGate;
   while (xQueueReceive(gateQueue, &receivedGate, 0) == pdTRUE) {
-    StaticJsonDocument<128> doc;
+    StaticJsonDocument<160> doc;
     doc["car_at_gate"] = receivedGate.car_at_gate;
-    doc["gate_state"]  = (receivedGate.gate_state == 1) ? "OPEN" : "CLOSED";
+    doc["in_state"]    = (receivedGate.in_state == 1) ? "OPEN" : "CLOSED";
+    doc["out_state"]   = (receivedGate.out_state == 1) ? "OPEN" : "CLOSED";
 
-    char buf[128];
+    char buf[160];
     serializeJson(doc, buf, sizeof(buf));
-    Serial.printf("[RX<-GATE] Car: %d | Barrier: %s\n",
-                  receivedGate.car_at_gate, receivedGate.gate_state ? "OPEN" : "CLOSED");
+    Serial.printf("[RX<-GATE] Car: %d | IN: %s | OUT: %s\n",
+                  receivedGate.car_at_gate,
+                  receivedGate.in_state ? "OPEN" : "CLOSED",
+                  receivedGate.out_state ? "OPEN" : "CLOSED");
 
     if (mqttClient.connected()) mqttClient.publish(TOPIC_PUB_GATE_STATUS, buf);
   }
@@ -209,11 +222,11 @@ void processSerialCommand() {
   int resState = Serial.parseInt();
   while (Serial.available()) Serial.read();
 
-  if ((nodeId == 1 || nodeId == 2) && (slotIdx == 0 || slotIdx == 1) && (resState == 0 || resState == 1)) {
+  if ((nodeId == 1 || nodeId == 2) && (slotIdx == 0 || slotIdx == 1) && (resState >= 0 && resState <= 2)) {
     struct_slot_cmd cmd = {(uint8_t)nodeId, (uint8_t)slotIdx, (uint8_t)resState};
     sendToNode((nodeId == 1) ? nodeFloor1Mac : nodeFloor2Mac, &cmd);
   } else {
-    Serial.println("[TEST] Cu phap: <tang 1|2> <o 0|1> <trang_thai 0|1>");
+    Serial.println("[TEST] Cu phap: <tang 1|2> <o 0|1> <trang_thai 0|1|2>");
   }
 }
 
